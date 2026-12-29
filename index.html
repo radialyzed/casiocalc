@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OpenCalc widget</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#111216}#v{position:fixed;left:0;top:0;right:0;bottom:var(--b);overflow:hidden}
+iframe{position:absolute;border:0;width:460px;height:900px;transform-origin:0 0}
+#n{position:fixed;left:0;right:0;bottom:0;height:var(--b);display:flex;gap:1px}
+#n button{flex:1;border:0;padding:0;background:#2b2d34;color:#ddd;font:600 calc(var(--b)*.65)/1 sans-serif}#n button.on{background:#d9b96a;color:#111}body.nosel #n button.on{background:#8fbf8f}</style>
+<div id="v"><iframe id="f" src="calc.html"></iframe></div><nav id="n"></nav>
+<script>
+const tiny=innerHeight<240,P=tiny?['nav','fn','num','setup']:['sci','num','setup'],N={sci:'f(x)',nav:'Nav',fn:'f(x)',num:'123',setup:'Set'};let c=0,box;
+document.documentElement.style.setProperty('--b',(tiny?12:20)+'px');
+P.forEach((p,i)=>{const b=document.createElement('button');b.textContent=(p==='setup'?'☰':'')+N[p]+(!tiny&&i===0?'  # next':'');b.onclick=()=>go(i);n.append(b)});
+function go(i){c=i;[...n.children].forEach((b,j)=>b.className=j===i?'on':'');f.contentWindow.postMessage({pg:P[i],tiny},'*')}
+function fit(){if(!box)return;const s=Math.min(v.clientWidth/box.w,v.clientHeight/box.h);
+f.style.transform=`translate(${(v.clientWidth-box.w*s)/2-box.x*s}px,${-box.y*s}px) scale(${s})`}
+let back=0;
+addEventListener('message',e=>{const m=e.data||{};if(m.pgReady){go(c);f.focus()}if(m.pgNext)go((c+1)%P.length);
+if(m.pgSet){const s=P.length-1;if(c===s)go(back);else{back=c;go(s)}}
+if('pgSel' in m)document.body.classList.toggle('nosel',!m.pgSel);if(m.pgBox){box=m.pgBox;fit()}});
+addEventListener('resize',fit);
+addEventListener('keydown',e=>{e.preventDefault();f.contentWindow.postMessage({pgKey:e.key},'*')});
+</script>
