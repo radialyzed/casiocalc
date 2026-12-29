@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
-  <head>
+  <head><script>if(parent!==window)addEventListener('keydown',e=>{if(window.pgHandle&&window.pgHandle(e.key)){e.preventDefault();e.stopImmediatePropagation()}},true)</script>
+
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#0c1018" />
@@ -31228,7 +31229,7 @@ html.pg-num .navkeys,html.pg-num .cw-util-row,html.pg-num .sci-keys{display:none
 html.pg-nav .num-keys,html.pg-nav .sci-keys{display:none!important}
 html.pg-fn .num-keys,html.pg-fn .navkeys{display:none!important}
 html.pg-setup #keypad{display:none!important}
-html.pg-tiny #nameplate,html.pg-tiny #under-lcd-series,html.pg-tiny #ms-center-series{display:none!important}
+html.pg-tiny #under-lcd-series,html.pg-tiny #ms-center-series{display:none!important}
 html.pg-num .num-keys{top:35.5%!important}
 html.pg-fn .cw-util-row{top:34%!important}
 html.pg-fn .sci-keys{top:42%!important}
@@ -31239,16 +31240,16 @@ html.pg .pg-cur{outline:5px solid #27e0ff!important;outline-offset:2px}
 const R=document.documentElement;R.classList.add('pg');let page='sci',tiny=false;
 function send(){const d=document.querySelector('#device').getBoundingClientRect();
  const l=document.querySelector('.screen-bezel').getBoundingClientRect();
- let top=tiny?l.top:d.top, bottom=l.bottom;
+ let top=d.top, bottom=l.bottom;
  document.querySelectorAll('#keypad button').forEach(b=>{const r=b.getBoundingClientRect();if(r.height)bottom=Math.max(bottom,r.bottom)});
  if(page==='setup'){top=0;bottom=Math.max(560,bottom)}
- const side=tiny&&page!=='setup'?l:d;
+ const side=d;
  parent.postMessage({pgBox:{x:side.left,y:top+scrollY,w:side.width,h:bottom-top+8}},'*')}
 const later=()=>{setTimeout(send,60);setTimeout(send,450)};
 addEventListener('message',e=>{const m=e.data||{};if(!m.pg)return;page=m.pg;tiny=m.tiny;
  R.classList.remove('pg-sci','pg-num','pg-nav','pg-fn','pg-setup');R.classList.add('pg-'+page);R.classList.toggle('pg-tiny',tiny);later()});
 addEventListener('click',later,true);addEventListener('resize',later);
-let on=true,cur=null;
+let on=false,cur=null;
 const shown=e=>{const r=e.getBoundingClientRect();if(!r.width||!r.height)return false;const t=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return !!t&&(t===e||e.contains(t))};
 const list=()=>[...document.querySelectorAll(page==='setup'?'button,[role^=menuitem],[role=option]':'#keypad button')].filter(shown);
 function mark(e){if(cur)cur.classList.remove('pg-cur');cur=e;if(on&&cur)cur.classList.add('pg-cur')}
@@ -31259,16 +31260,34 @@ function move(k){ensure();if(!cur)return;const l=list().sort((p,q)=>{const a=mid
  if(k==='ArrowRight')return mark(l[(i+1)%n]);if(k==='ArrowLeft')return mark(l[(i-1+n)%n]);
  const [x,y]=mid(cur),d=k==='ArrowDown'?1:-1;let c=l.filter(e=>(mid(e)[1]-y)*d>12);if(!c.length)c=l.filter(e=>(y-mid(e)[1])*d>12);if(!c.length)return;
  const sc=e=>{const [a,b]=mid(e);let f=(b-y)*d;if(f<0)f+=1e4;return f*3+Math.abs(a-x)};mark(c.sort((p,q)=>sc(p)-sc(q))[0])}
+let direct=true,star=0,before='';
+const btn=n=>[...document.querySelectorAll('#keypad button')].find(e=>e.dataset.key===n);
+const tap=n=>{const e=btn(n);if(e)e.click()};
+const val=()=>{const x=document.querySelector('#expression');return x?x.value:''};
+function ring(){if(cur)cur.classList.remove('pg-cur');if(!direct||page==='setup'){ensure();if(cur)cur.classList.add('pg-cur')}}
 function key(k){
  if(k==='#'||k==='Tab'){parent.postMessage({pgNext:1},'*');return true}
- if(k==='Escape'){parent.postMessage({pgSet:1},'*');return true}
- if(k==='*'){on=!on;ensure();if(!on&&cur)cur.classList.remove('pg-cur');parent.postMessage({pgSel:on},'*');return true}
- if(!on)return false;
- if(k.startsWith('Arrow')){move(k);return true}
- if(k==='Enter'){ensure();if(cur){cur.click();setTimeout(ensure,500)}return true}
+ if(k==='Escape'){tap('shift');return true}
+ if(k==='*'){const now=Date.now();
+  if(now-star<600){star=0;if(val()!==before)tap('del');direct=!direct;parent.postMessage({pgSel:!direct},'*');ring()}
+  else{star=now;before=val();tap('mul')}
+  return true}
+ star=0;
+ const pointer=!direct||page==='setup';
+ if(k.startsWith('Arrow')){if(pointer){on=true;move(k)}else tap(k.slice(5).toLowerCase());return true}
+ if(k==='Enter'){if(pointer){ensure();if(cur){cur.click();setTimeout(ring,500)}}else tap('cw_ok');return true}
+ if(/^[0-9]$/.test(k)){tap('cw_'+k);return true}
+ if(k==='.'){tap('cw_dot');return true}
+ if(k==='Backspace'){tap('del');return true}
  return false}
-addEventListener('keydown',e=>{if(key(e.key)){e.preventDefault();e.stopImmediatePropagation()}},true);
-addEventListener('message',e=>{const m=e.data||{};if(m.pgKey&&!key(m.pgKey))document.dispatchEvent(new KeyboardEvent('keydown',{key:m.pgKey,bubbles:true}));if(m.pg)setTimeout(ensure,500)});
+window.pgHandle=key;
+// a focused text field makes Cloud Phone open its own editor, so it never gets focus
+const nativeFocus=HTMLElement.prototype.focus;
+HTMLElement.prototype.focus=function(o){if(this.id!=='expression')nativeFocus.call(this,o)};
+function lock(){const x=document.querySelector('#expression');if(!x)return;if(!x.readOnly){x.readOnly=true;x.inputMode='none';x.tabIndex=-1}if(document.activeElement===x)x.blur()}
+addEventListener('focusin',lock,true);
+new MutationObserver(lock).observe(document.documentElement,{childList:true,subtree:true});lock();
+addEventListener('message',e=>{const m=e.data||{};if(m.pgKey&&!key(m.pgKey))document.dispatchEvent(new KeyboardEvent('keydown',{key:m.pgKey,bubbles:true}));if(m.pg)setTimeout(ring,500)});
 addEventListener('load',()=>{const t=document.querySelector('#model-trigger');t.click();
  const o=[...document.querySelectorAll('[role^=menuitem],[role=option],button,li')].filter(x=>x!==t&&x.textContent.includes('991CW')).pop();if(o)o.click();
  parent.postMessage({pgReady:1},'*')});
